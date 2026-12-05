@@ -415,6 +415,9 @@ defmodule BlockScoutWeb.Routers.ApiRouter do
       end
     end
 
+    # Nira Chain modification (2026-12-05): consensus state from the node, see V2.Proxy.NiraController
+    get("/nira/*path", V2.Proxy.NiraController, :proxy)
+
     if @chain_type == :ethereum do
       scope "/beacon" do
         get("/deposits", V2.Ethereum.DepositController, :list)

@@ -136,7 +136,17 @@ export const validators: Guard = (chainConfig: typeof config) => async() => {
 
 export const validatorDetails: Guard = (chainConfig: typeof config) => async() => {
   const feature = chainConfig.features.validators;
-  if (!feature.isEnabled || feature.chainType !== 'zilliqa') {
+  if (!feature.isEnabled || (feature.chainType !== 'zilliqa' && feature.chainType !== 'nira')) { // Nira Chain modification (2026-12-05)
+    return {
+      notFound: true,
+    };
+  }
+};
+
+// Nira Chain modification (2026-12-05)
+export const niraConsensus: Guard = (chainConfig: typeof config) => async() => {
+  const feature = chainConfig.features.validators;
+  if (!feature.isEnabled || feature.chainType !== 'nira') {
     return {
       notFound: true,
     };

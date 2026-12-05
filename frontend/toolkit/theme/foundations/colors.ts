@@ -2,6 +2,8 @@ import { defaultsDeep } from 'es-toolkit/compat';
 
 import config from 'configs/app';
 
+// Nira Chain modification (2026-12-05): palette of the Nira wallet (nira-wallet/src/index.css):
+// logo blue #1359A8, teal #128AA3, mint #1BEC8A on a blue-black canvas; grays tinted to match.
 const DEFAULT_THEME_COLORS = {
   bg: {
     primary: {
@@ -9,7 +11,7 @@ const DEFAULT_THEME_COLORS = {
       // so we use hex values instead
       // but it is not the case for other colors
       _light: { value: '#FFFFFF' }, // colors.white
-      _dark: { value: '#101112' }, // colors.black
+      _dark: { value: '#05080C' }, // colors.black
     },
   },
   text: {
@@ -23,8 +25,8 @@ const DEFAULT_THEME_COLORS = {
     },
   },
   hover: {
-    _light: { value: '{colors.blue.400}' },
-    _dark: { value: '{colors.blue.400}' },
+    _light: { value: '#128AA3' },
+    _dark: { value: '#60F0AC' },
   },
   selected: {
     control: {
@@ -39,8 +41,8 @@ const DEFAULT_THEME_COLORS = {
     },
     option: {
       bg: {
-        _light: { value: '{colors.blue.500}' },
-        _dark: { value: '{colors.blue.500}' },
+        _light: { value: '#128AA3' },
+        _dark: { value: '#128AA3' },
       },
     },
   },
@@ -56,11 +58,11 @@ const DEFAULT_THEME_COLORS = {
   },
   button: {
     primary: {
-      _light: { value: '{colors.blue.600}' },
-      _dark: { value: '{colors.blue.600}' },
+      _light: { value: '#0C7086' },
+      _dark: { value: '#1BEC8A' },
       text: {
         _light: { value: '{colors.white}' },
-        _dark: { value: '{colors.white}' },
+        _dark: { value: '#03160E' },
       },
     },
   },
@@ -72,17 +74,17 @@ const DEFAULT_THEME_COLORS = {
   },
   graph: {
     line: {
-      _light: { value: '{colors.blue.500}' },
-      _dark: { value: '{colors.blue.200}' },
+      _light: { value: '#128AA3' },
+      _dark: { value: '#1BEC8A' },
     },
     gradient: {
       start: {
-        _light: { value: 'rgba(144, 205, 244, 0.3)' }, // blue.200 with opacity 0.3
-        _dark: { value: 'rgba(144, 205, 244, 0.3)' }, // blue.200 with opacity 0.3
+        _light: { value: 'rgba(27, 236, 138, 0.25)' }, // mint
+        _dark: { value: 'rgba(27, 236, 138, 0.25)' }, // mint
       },
       stop: {
-        _light: { value: 'rgba(144, 205, 244, 0)' }, // blue.200 with opacity 0
-        _dark: { value: 'rgba(144, 205, 244, 0)' }, // blue.200 with opacity 0
+        _light: { value: 'rgba(27, 236, 138, 0)' }, // mint
+        _dark: { value: 'rgba(27, 236, 138, 0)' }, // mint
       },
     },
   },
@@ -103,13 +105,13 @@ const DEFAULT_THEME_COLORS = {
   stats: {
     bg: {
       _light: { value: '{colors.gray.50}' },
-      _dark: { value: '{colors.whiteAlpha.100}' },
+      _dark: { value: '{colors.gray.900}' },
     },
   },
   topbar: {
     bg: {
       _light: { value: '{colors.gray.50}' },
-      _dark: { value: '{colors.whiteAlpha.100}' },
+      _dark: { value: '{colors.gray.900}' },
     },
   },
   tabs: {
@@ -136,17 +138,17 @@ const colors = {
     '800': { value: '#22543D' },
     '900': { value: '#1C4532' },
   },
-  blue: {
-    '50': { value: '#EBF8FF' },
-    '100': { value: '#BEE3F8' },
-    '200': { value: '#90CDF4' },
-    '300': { value: '#63B3ED' },
-    '400': { value: '#4299E1' },
-    '500': { value: '#3182CE' },
-    '600': { value: '#2B6CB0' },
-    '700': { value: '#2C5282' },
-    '800': { value: '#2A4365' },
-    '900': { value: '#1A365D' },
+  blue: { // Nira: 300 = sky, 600 = logo blue
+    '50': { value: '#EAF3FD' },
+    '100': { value: '#C9DFF8' },
+    '200': { value: '#A3C8F3' },
+    '300': { value: '#7CB2F0' },
+    '400': { value: '#4A8FDB' },
+    '500': { value: '#2873C4' },
+    '600': { value: '#1359A8' },
+    '700': { value: '#0F4787' },
+    '800': { value: '#0B3566' },
+    '900': { value: '#072445' },
   },
   red: {
     '50': { value: '#FFF5F5' },
@@ -184,17 +186,17 @@ const colors = {
     '800': { value: '#744210' },
     '900': { value: '#5F370E' },
   },
-  gray: {
-    '50': { value: '#F7FAFC' },
-    '100': { value: '#EDF2F7' },
-    '200': { value: '#E2E8F0' },
-    '300': { value: '#CBD5E0' },
-    '400': { value: '#A0AEC0' },
-    '500': { value: '#718096' },
-    '600': { value: '#4A5568' },
-    '700': { value: '#2D3748' },
-    '800': { value: '#1A202C' },
-    '900': { value: '#171923' },
+  gray: { // Nira: 50 canvas, 400 mute, 700 line, 800 raised, 900 surface
+    '50': { value: '#F1F4F6' },
+    '100': { value: '#E5EAEE' },
+    '200': { value: '#D5DCE2' },
+    '300': { value: '#B4BEC8' },
+    '400': { value: '#8C97A4' },
+    '500': { value: '#505C6A' },
+    '600': { value: '#3A4655' },
+    '700': { value: '#242E3B' },
+    '800': { value: '#171E28' },
+    '900': { value: '#0D1219' },
   },
   teal: {
     '50': { value: '#E6FFFA' },
@@ -244,7 +246,7 @@ const colors = {
     '800': { value: '#702459' },
     '900': { value: '#521B41' },
   },
-  black: { value: '#101112' },
+  black: { value: '#05080C' },
   white: { value: '#ffffff' },
   whiteAlpha: {
     '50': { value: 'RGBA(255, 255, 255, 0.04)' },

@@ -98,6 +98,15 @@ export default function useNavItems(): ReturnType {
       icon: 'navigation/validator',
       isActive: pathname === '/validators' || pathname === '/validators/[id]',
     } : null;
+    // Nira Chain modification (2026-12-05)
+    const validatorsFeature = config.features.validators;
+    const isNira = validatorsFeature.isEnabled && validatorsFeature.chainType === 'nira';
+    const niraConsensus = isNira ? {
+      text: 'Overview',
+      nextRoute: { pathname: '/consensus' as const },
+      icon: 'navigation/validator' as const,
+      isActive: pathname === '/consensus',
+    } : null;
     const rollupDeposits = {
       text: `Deposits (${ layerLabels.parent }${ rightLineArrow }${ layerLabels.current })`,
       nextRoute: { pathname: '/deposits' as const },
@@ -223,7 +232,7 @@ export default function useNavItems(): ReturnType {
         blocks,
         epochs,
         topAccounts,
-        validators,
+        isNira ? null : validators, // Nira Chain modification (2026-12-05): in its own Consensus group
         verifiedContracts,
         nameLookup,
         beaconChainFeature.isEnabled && !beaconChainFeature.withdrawalsOnly && {
@@ -347,6 +356,13 @@ export default function useNavItems(): ReturnType {
         isActive: blockchainNavItems.flat().some(item => isInternalItem(item) && item.isActive),
         subItems: blockchainNavItems,
       },
+      // Nira Chain modification (2026-12-05)
+      isNira ? {
+        text: 'Consensus',
+        icon: 'navigation/validator',
+        isActive: pathname === '/consensus' || pathname === '/validators' || pathname === '/validators/[id]',
+        subItems: [ niraConsensus, validators ].filter(Boolean),
+      } : null,
       {
         text: 'Tokens',
         icon: 'navigation/tokens',

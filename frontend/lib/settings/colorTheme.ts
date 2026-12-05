@@ -80,7 +80,7 @@ export const COLOR_THEMES: Array<ColorTheme> = [
     id: 'dark',
     label: 'Dark',
     colorMode: 'dark',
-    hex: '#101112',
-    sampleBg: 'linear-gradient(161deg, #000 9.37%, #383838 92.52%)',
+    hex: '#05080C', // Nira Chain modification (2026-12-05): Nira canvas
+    sampleBg: 'linear-gradient(161deg, #05080C 9.37%, #171E28 92.52%)',
   },
 ];

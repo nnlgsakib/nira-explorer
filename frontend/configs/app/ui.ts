@@ -44,13 +44,14 @@ const navigationPromoBanner = (() => {
 
 const UI = Object.freeze({
   navigation: {
+    // Nira Chain modification (2026-12-05): Nira logo by default (colour, so the same file in dark mode)
     logo: {
-      'default': getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_LOGO'),
-      dark: getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_LOGO_DARK'),
+      'default': getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_LOGO') || '/static/nira/nira-logo.png',
+      dark: getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_LOGO_DARK') || '/static/nira/nira-logo.png',
     },
     icon: {
-      'default': getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_ICON'),
-      dark: getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_ICON_DARK'),
+      'default': getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_ICON') || '/static/nira/nira-tile-64.png',
+      dark: getExternalAssetFilePath('NEXT_PUBLIC_NETWORK_ICON_DARK') || '/static/nira/nira-tile-64.png',
     },
     highlightedRoutes,
     otherLinks: parseEnvJson<Array<NavItemExternal>>(getEnvValue('NEXT_PUBLIC_OTHER_LINKS')) || [],

@@ -12,6 +12,7 @@ import type { HotContractsFilters, HotContractsResponse, HotContractsSorting } f
 import type { DepositsResponse, DepositsCounters } from 'types/api/deposits';
 import type { CeloEpochDetails, CeloEpochElectionRewardDetailsResponse, CeloEpochListResponse } from 'types/api/epochs';
 import type { IndexingStatus } from 'types/api/indexingStatus';
+import type { NiraChain, NiraCheckpoint, NiraCommittee, NiraConsensus, NiraRewards, NiraSupply, NiraValidator, NiraValidators } from 'types/api/nira';
 import type { NovesAccountHistoryResponse, NovesDescribeTxsResponse, NovesResponseData } from 'types/api/noves';
 import type {
   OptimisticL2DepositsItem,
@@ -192,6 +193,15 @@ export const GENERAL_API_MISC_RESOURCES = {
     pathParams: [ 'bls_public_key' as const ],
     filterFields: [],
   },
+  // Nira Chain modification (2026-12-05): consensus state, proxied by the Nira backend from the node
+  nira_chain: { path: '/api/v2/nira/chain' },
+  nira_consensus: { path: '/api/v2/nira/consensus' },
+  nira_committee: { path: '/api/v2/nira/committee' },
+  nira_validators: { path: '/api/v2/nira/validators' },
+  nira_validator: { path: '/api/v2/nira/validators/:id', pathParams: [ 'id' as const ] },
+  nira_checkpoints: { path: '/api/v2/nira/checkpoints' },
+  nira_rewards: { path: '/api/v2/nira/rewards' },
+  nira_supply: { path: '/api/v2/nira/supply' },
 
   // BLOBS
   blob: {
@@ -310,6 +320,14 @@ R extends 'general:validators_blackfort' ? ValidatorsBlackfortResponse :
 R extends 'general:validators_blackfort_counters' ? ValidatorsBlackfortCountersResponse :
 R extends 'general:validators_zilliqa' ? ValidatorsZilliqaResponse :
 R extends 'general:validator_zilliqa' ? ValidatorZilliqa :
+R extends 'general:nira_chain' ? NiraChain :
+R extends 'general:nira_consensus' ? NiraConsensus :
+R extends 'general:nira_committee' ? NiraCommittee :
+R extends 'general:nira_validators' ? NiraValidators :
+R extends 'general:nira_validator' ? NiraValidator :
+R extends 'general:nira_checkpoints' ? Array<NiraCheckpoint> :
+R extends 'general:nira_rewards' ? NiraRewards :
+R extends 'general:nira_supply' ? NiraSupply :
 R extends 'general:epochs_celo' ? CeloEpochListResponse :
 R extends 'general:epoch_celo' ? CeloEpochDetails :
 R extends 'general:epoch_celo_election_rewards' ? CeloEpochElectionRewardDetailsResponse :

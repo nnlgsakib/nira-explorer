@@ -60,6 +60,7 @@ const TEMPLATE_MAP: Record<Route['pathname'], string> = {
   '/name-services': '%network_name% name services - %network_name% explorer',
   '/name-services/domains/[name]': '%network_name% %name% domain details',
   '/name-services/clusters/[name]': '%network_name% %name% cluster details',
+  '/consensus': '%network_name% consensus',
   '/validators': '%network_name% validators list',
   '/validators/[id]': '%network_name% validator %id% details',
   '/epochs': '%network_name% epochs',

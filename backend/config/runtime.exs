@@ -64,6 +64,9 @@ config :block_scout_web,
   sensitive_endpoints_api_key: System.get_env("API_SENSITIVE_ENDPOINTS_KEY"),
   disable_api?: disable_api?
 
+# Nira Chain modification (2026-12-05): the node's consensus REST API, e.g. http://node0:1317/nira/v1
+config :block_scout_web, BlockScoutWeb.API.V2.Proxy.NiraController, rest_url: System.get_env("NIRA_REST_URL")
+
 config :block_scout_web, :recaptcha,
   v2_client_key: System.get_env("RE_CAPTCHA_CLIENT_KEY"),
   v2_secret_key: System.get_env("RE_CAPTCHA_SECRET_KEY"),

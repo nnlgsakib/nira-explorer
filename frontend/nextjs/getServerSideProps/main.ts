@@ -22,6 +22,7 @@ export const accounts = factory([ guards.accounts ]);
 export const accountsLabelSearch = factory([ guards.accountsLabelSearch ]);
 export const validators = factory([ guards.validators ]);
 export const validatorDetails = factory([ guards.validatorDetails ]);
+export const niraConsensus = factory([ guards.niraConsensus ]); // Nira Chain modification (2026-12-05)
 export const gasTracker = factory([ guards.gasTracker ]);
 export const hotContracts = factory([ guards.hotContracts ]);
 export const advancedFilter = factory([ guards.advancedFilter ]);

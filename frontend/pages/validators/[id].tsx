@@ -14,6 +14,11 @@ const ValidatorDetails = dynamic(() => {
     return import('ui/pages/ValidatorZilliqa');
   }
 
+  // Nira Chain modification (2026-12-05)
+  if (validatorsFeature.isEnabled && validatorsFeature.chainType === 'nira') {
+    return import('ui/pages/ValidatorNira');
+  }
+
   throw new Error('Validators feature is not enabled.');
 }, { ssr: false });
 

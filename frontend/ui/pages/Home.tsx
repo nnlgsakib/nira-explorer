@@ -12,9 +12,12 @@ import LatestZkEvmL2Batches from 'ui/home/latestBatches/LatestZkEvmL2Batches';
 import LatestBlocks from 'ui/home/LatestBlocks';
 import Stats from 'ui/home/Stats';
 import Transactions from 'ui/home/Transactions';
+import NiraHomeHeader from 'ui/nira/NiraHomeHeader';
 import AdBanner from 'ui/shared/ad/AdBanner';
 
 const rollupFeature = config.features.rollup;
+const validatorsFeature = config.features.validators;
+const isNira = validatorsFeature.isEnabled && validatorsFeature.chainType === 'nira'; // Nira Chain modification (2026-12-05)
 
 const Home = () => {
   const isMobile = useIsMobile();
@@ -35,11 +38,15 @@ const Home = () => {
   return (
     <HomeRpcDataContextProvider>
       <Box as="main">
-        <HeroBanner/>
-        <Flex flexDir={{ base: 'column', lg: 'row' }} columnGap={ 2 } rowGap={ 1 } mt={ 3 } _empty={{ mt: 0 }}>
-          <Stats/>
-          <ChainIndicators/>
-        </Flex>
+        { isNira ? <NiraHomeHeader/> : (
+          <>
+            <HeroBanner/>
+            <Flex flexDir={{ base: 'column', lg: 'row' }} columnGap={ 2 } rowGap={ 1 } mt={ 3 } _empty={{ mt: 0 }}>
+              <Stats/>
+              <ChainIndicators/>
+            </Flex>
+          </>
+        ) }
         { !isMobile && config.UI.homepage.highlights && <Highlights mt={ 3 }/> }
         { isMobile && <AdBanner mt={ 6 } mx="auto" justifyContent="center" format="mobile"/> }
         <Flex mt={ 8 } direction={{ base: 'column', lg: 'row' }} columnGap={ 12 } rowGap={ 6 }>
