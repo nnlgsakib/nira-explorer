@@ -1,0 +1,295 @@
+// Nira Chain modification (2026-12-05): new file. My validator: the connected operator wallet's
+// validator, its lifecycle, rewards (claim), node duties and the operator actions.
+// we use custom heading sizes here, as ui/home/HeroBanner does
+// eslint-disable-next-line no-restricted-imports
+import { Box, Flex, Grid, Heading, Text } from '@chakra-ui/react';
+import React from 'react';
+import { formatUnits, isAddress } from 'viem';
+import { useAccount, useDisconnect, useReadContract } from 'wagmi';
+
+import { route } from 'nextjs-routes';
+
+import config from 'configs/app';
+import useApiQuery from 'lib/api/useApiQuery';
+import getErrorObjStatusCode from 'lib/errors/getErrorObjStatusCode';
+import { Button } from 'toolkit/chakra/button';
+import { Input } from 'toolkit/chakra/input';
+import { Link } from 'toolkit/chakra/link';
+import { Skeleton } from 'toolkit/chakra/skeleton';
+import { BOND, ZERO, ConnectWallet, RESERVE, RESERVE_ABI, STAKING, STAKING_ABI, STATUS, useOperatorTx } from 'ui/nira/operator';
+import AddressEntity from 'ui/shared/entities/address/AddressEntity';
+import BlockEntity from 'ui/shared/entities/block/BlockEntity';
+import PageTitle from 'ui/shared/Page/PageTitle';
+
+const REFRESH_MS = 5_000;
+const MINT = '#1BEC8A';
+const WARN = '#F5A524';
+const DANGER = '#F2545B';
+const IDLE = { _light: '#D5DCE2', _dark: '#242E3B' };
+const STEPS = [ 'Registered', 'Active', 'Exiting', 'Unbonding', 'Withdrawn' ] as const;
+const STEP_OF: Record<string, number> = { pending: 0, active: 1, jailed: 1, exiting: 2, unbonding: 3, tombstoned: 3, withdrawn: 4 };
+
+const nira = (wei: bigint | string | undefined): string =>
+  wei === undefined ? '–' : Number(formatUnits(BigInt(wei), 18)).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+const Panel = ({ title, children }: { readonly title: string; readonly children: React.ReactNode }) => (
+  <Box borderWidth="1px" borderColor="border.divider" borderRadius="lg" bg={{ _light: 'white', _dark: 'gray.900' }} p={{ base: 4, lg: 5 }}>
+    <Text fontWeight={ 600 } mb={ 3 }>{ title }</Text>
+    { children }
+  </Box>
+);
+
+const Row = ({ label, children }: { readonly label: string; readonly children: React.ReactNode }) => (
+  <Flex justifyContent="space-between" gap={ 4 } py={ 2 } borderTopWidth="1px" borderColor="border.divider" _first={{ borderTopWidth: 0 }}>
+    <Text color="text.secondary" flexShrink={ 0 }>{ label }</Text>
+    <Box minW={ 0 } textAlign="right">{ children }</Box>
+  </Flex>
+);
+
+/** The lifecycle as a rail: a real sequence, so the steps are in order and the current one is marked. */
+const Rail = ({ status, tombstoned }: { readonly status: string; readonly tombstoned: boolean }) => {
+  const at = STEP_OF[status] ?? 0;
+  const hurt = status === 'jailed' || tombstoned;
+  return (
+    <Flex as="ol" aria-label="Validator lifecycle" listStyleType="none" gap={ 0 } mb={ 6 } overflowX="auto">
+      { STEPS.map((step, i) => {
+        const current = i === at;
+        let color: string | typeof IDLE = i <= at ? MINT : IDLE;
+        if (current && hurt) {
+          color = status === 'jailed' ? WARN : DANGER;
+        }
+        let label: string = step;
+        if (current && status === 'jailed') {
+          label = 'Jailed';
+        } else if (current && tombstoned) {
+          label = 'Tombstoned';
+        }
+        return (
+          <Flex as="li" key={ step } flex={ 1 } minW="96px" direction="column" gap={ 2 } aria-current={ current ? 'step' : undefined }>
+            <Flex alignItems="center">
+              <Box w="12px" h="12px" borderRadius="full" bg={ color } flexShrink={ 0 } outline={ current ? '4px solid' : undefined }
+                outlineColor={{ _light: 'rgba(27,236,138,0.25)', _dark: 'rgba(27,236,138,0.2)' }}/>
+              { i < STEPS.length - 1 && <Box h="2px" flex={ 1 } bg={ i < at ? MINT : IDLE }/> }
+            </Flex>
+            <Text textStyle="sm" fontWeight={ current ? 600 : 400 } color={ current ? 'text.primary' : 'text.secondary' }>{ label }</Text>
+          </Flex>
+        );
+      }) }
+    </Flex>
+  );
+};
+
+const NotConnected = () => (
+  <Box maxW="640px">
+    <Text mb={ 5 }>
+      Connect the operator wallet, the one that sent the 100,000 NIRA bond, to see your validator, claim rewards and manage your node.
+    </Text>
+    <ConnectWallet/>
+    <Text mt={ 8 } color="text.secondary">
+      No validator yet? <Link href={ route({ pathname: '/validators/register' }) }>Register a validator</Link>
+    </Text>
+  </Box>
+);
+
+const NiraOperator = () => {
+  const { address } = useAccount();
+  const { disconnect } = useDisconnect();
+  const enabled = Boolean(address);
+
+  const rest = useApiQuery('general:nira_validator', {
+    pathParams: { id: address },
+    queryOptions: { enabled, refetchInterval: REFRESH_MS, retry: false },
+  });
+  const consensus = useApiQuery('general:nira_consensus', { queryOptions: { enabled, refetchInterval: REFRESH_MS } });
+  const v = rest.data;
+  const chain = useReadContract({
+    address: STAKING, abi: STAKING_ABI, functionName: 'getValidator', args: [ BigInt(v?.id ?? 0) ],
+    chainId: Number(config.chain.id), query: { enabled: Boolean(v), refetchInterval: REFRESH_MS },
+  });
+  const onDone = React.useCallback(() => {
+    rest.refetch();
+    chain.refetch();
+  }, [ rest, chain ]);
+  const { send, pending } = useOperatorTx(onDone);
+
+  const [ duty, setDuty ] = React.useState('');
+  const [ confirmExit, setConfirmExit ] = React.useState(false);
+  const onDisconnect = React.useCallback(() => disconnect(), [ disconnect ]);
+  const onKeep = React.useCallback(() => setConfirmExit(false), []);
+  const onDutyChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => setDuty(e.target.value.trim()), []);
+
+  const id = BigInt(v?.id ?? 0);
+  const claim = React.useCallback(() => send('Claim rewards', { address: RESERVE, abi: RESERVE_ABI, functionName: 'claim', args: [ id ] }), [ send, id ]);
+  const changeDuty = React.useCallback(() => send('Change duty address',
+    { address: STAKING, abi: STAKING_ABI, functionName: 'setDuty', args: [ duty ] }), [ send, duty ]);
+  const topUp = chain.data ? BOND - chain.data.bond : ZERO;
+  const unjail = React.useCallback(() => send('Unjail', { address: STAKING, abi: STAKING_ABI, functionName: 'unjail', value: topUp }), [ send, topUp ]);
+  const exit = React.useCallback(() => {
+    if (!confirmExit) {
+      setConfirmExit(true);
+      return;
+    }
+    setConfirmExit(false);
+    send('Leave the validator set', { address: STAKING, abi: STAKING_ABI, functionName: 'requestExit' });
+  }, [ confirmExit, send ]);
+  const withdraw = React.useCallback(() => send('Withdraw bond', { address: STAKING, abi: STAKING_ABI, functionName: 'withdraw' }), [ send ]);
+
+  const titleSecondRow = address ? (
+    <Flex alignItems="center" gap={ 3 } flexWrap="wrap" textStyle="sm" color="text.secondary">
+      <Text>Operator</Text>
+      <AddressEntity address={{ hash: address }} truncation="constant"/>
+      <Button size="xs" variant="link" onClick={ onDisconnect }>Disconnect</Button>
+    </Flex>
+  ) : undefined;
+
+  if (!address) {
+    return (<><PageTitle title="My validator"/><NotConnected/></>);
+  }
+
+  if (rest.isError && getErrorObjStatusCode(rest.error) === 404) {
+    return (
+      <>
+        <PageTitle title="My validator" secondRow={ titleSecondRow }/>
+        <Text mb={ 4 }>This wallet does not operate a validator.</Text>
+        <Link href={ route({ pathname: '/validators/register' }) }>Register a validator with this wallet</Link>
+      </>
+    );
+  }
+
+  const c = consensus.data;
+  const loading = !v || !c;
+  const status = chain.data ? STATUS[chain.data.status] ?? v?.status ?? 'none' : v?.status ?? 'none';
+  const tombstoned = Boolean(v?.tombstoned);
+  const epoch = c?.epoch ?? 0;
+  const height = c?.height ?? 0;
+  const jailedUntil = chain.data?.jailedUntilEpoch ?? 0;
+  const unbondEnd = Number(chain.data?.unbondEndHeight ?? 0);
+  const accrued = BigInt(v?.accrued_rewards ?? 0);
+
+  let now = '';
+  if (status === 'pending') {
+    now = `Joins the active set at epoch ${ v?.activation_epoch }. Your node must be synced and running by then.`;
+  } else if (status === 'active') {
+    now = v?.seated ?
+      'In the committee: signing blocks and producing randomness this epoch.' :
+      'Active: attesting checkpoints and waiting to be drawn into the committee.';
+  } else if (status === 'jailed') {
+    if (epoch < jailedUntil) {
+      now = `Jailed until epoch ${ jailedUntil } (now ${ epoch }).`;
+    } else {
+      now = topUp > ZERO ?
+        `The jail period is over. Unjail with a ${ nira(topUp) } NIRA top-up to restore the bond.` :
+        'The jail period is over. Your node unjails itself once it is back online.';
+    }
+  } else if (status === 'exiting') {
+    now = 'Leaving: the bond starts unbonding at the end of this epoch.';
+  } else if (status === 'unbonding') {
+    now = height < unbondEnd ?
+      `The bond unlocks at block ${ unbondEnd.toLocaleString() }, ${ (unbondEnd - height).toLocaleString() } blocks from now.` :
+      'The bond has unlocked. Withdraw it to the operator address.';
+  } else if (status === 'withdrawn') {
+    now = 'This validator has left and its bond was withdrawn.';
+  }
+  if (tombstoned) {
+    now = 'Tombstoned for a double-sign: removed for good. ' + (status === 'withdrawn' ? '' : now);
+  }
+
+  return (
+    <>
+      <PageTitle title="My validator" secondRow={ titleSecondRow }/>
+      <Flex alignItems="baseline" gap={ 4 } mb={ 2 } flexWrap="wrap">
+        <Skeleton loading={ loading }>
+          <Heading as="h2" fontFamily="heading" fontSize={{ base: '24px', lg: '30px' }} lineHeight="36px" fontWeight={ 700 }>
+            Validator #{ v?.id ?? '–' }
+          </Heading>
+        </Skeleton>
+        { v && <Link href={ route({ pathname: '/validators/[id]', query: { id: String(v.id) } }) } textStyle="sm">Public page</Link> }
+      </Flex>
+      <Skeleton loading={ loading } mb={ 6 }><Text color="text.secondary" maxW="70ch">{ now || 'Loading…' }</Text></Skeleton>
+      <Rail status={ status } tombstoned={ tombstoned }/>
+
+      <Grid templateColumns={{ base: '1fr', lg: '1fr 1fr' }} gap={ 5 } mb={ 8 }>
+        <Panel title="Rewards">
+          <Skeleton loading={ loading } w="fit-content">
+            <Text fontFamily="heading" fontWeight={ 700 } fontSize={{ base: '28px', lg: '36px' }} lineHeight="44px" fontVariantNumeric="tabular-nums">
+              { nira(accrued) } { config.chain.currency.symbol }
+            </Text>
+          </Skeleton>
+          <Text color="text.secondary" mb={ 5 }>Earned and not yet claimed. Rewards never expire.</Text>
+          <Button onClick={ claim } loading={ pending === 'Claim rewards' } disabled={ accrued === ZERO || Boolean(pending) }>
+            Claim rewards
+          </Button>
+          <Text textStyle="sm" color="text.secondary" mt={ 3 }>
+            Paid to the operator address. Validators earn every epoch from blocks signed in the committee and from checkpoint attestations.
+          </Text>
+        </Panel>
+
+        <Panel title="Node">
+          <Row label="Committee seat"><Text>{ v?.seated ? 'Seated this epoch' : 'Not seated' }</Text></Row>
+          <Row label="Blocks signed this epoch"><Text fontVariantNumeric="tabular-nums">{ v?.signed_this_epoch ?? '–' }</Text></Row>
+          <Row label="Last signed block">
+            { chain.data?.lastSigned ? <BlockEntity number={ Number(chain.data.lastSigned) }/> : <Text>–</Text> }
+          </Row>
+          <Row label="Ready for draw">
+            <Text>{ v?.ready_for_epoch === undefined ? 'Not yet' : `Epoch ${ v.ready_for_epoch }` }</Text>
+          </Row>
+          <Row label="Duty address">{ v ? <AddressEntity address={{ hash: v.duty_address }} truncation="constant"/> : '–' }</Row>
+          <Row label="Consensus address">{ v ? <AddressEntity address={{ hash: v.cons_address }} truncation="constant"/> : '–' }</Row>
+          <Row label="Bond"><Text>{ nira(chain.data?.bond ?? v?.bond) } { config.chain.currency.symbol }</Text></Row>
+        </Panel>
+      </Grid>
+
+      <Heading as="h2" fontFamily="heading" fontSize="20px" lineHeight="28px" fontWeight={ 600 } mb={ 4 }>Manage</Heading>
+      <Grid templateColumns={{ base: '1fr', lg: '1fr 1fr' }} gap={ 5 }>
+        { status === 'jailed' && topUp > ZERO && (
+          <Panel title="Unjail">
+            <Text color="text.secondary" mb={ 4 }>
+              The jail came with a slash. Sending { nira(topUp) } { config.chain.currency.symbol } restores the bond and makes the validator active again.
+            </Text>
+            <Button onClick={ unjail } loading={ pending === 'Unjail' } disabled={ epoch < jailedUntil || Boolean(pending) }>
+              Unjail and top up { nira(topUp) } { config.chain.currency.symbol }
+            </Button>
+          </Panel>
+        ) }
+
+        { status !== 'withdrawn' && !tombstoned && (
+          <Panel title="Change duty address">
+            <Text color="text.secondary" mb={ 4 }>
+              Use this when the node&apos;s duty key is lost or leaked, or you move to a new server. Run <code>nirad duty address</code> on the node
+              and paste the result.
+            </Text>
+            <Flex gap={ 3 } flexWrap="wrap">
+              <Input value={ duty } onChange={ onDutyChange } placeholder="0x… new duty address" aria-label="New duty address" flex="1 1 260px" size="sm"/>
+              <Button onClick={ changeDuty } loading={ pending === 'Change duty address' } disabled={ !isAddress(duty) || Boolean(pending) } size="sm">
+                Change duty address
+              </Button>
+            </Flex>
+          </Panel>
+        ) }
+
+        { [ 'pending', 'active', 'jailed' ].includes(status) && (
+          <Panel title="Leave the validator set">
+            <Text color="text.secondary" mb={ 4 }>
+              The validator stops at the end of this epoch and the bond unbonds before it can be withdrawn. Claim rewards first or later; they stay yours.
+            </Text>
+            <Flex gap={ 3 } alignItems="center" flexWrap="wrap">
+              <Button onClick={ exit } variant="outline" loading={ pending === 'Leave the validator set' } disabled={ Boolean(pending) }>
+                { confirmExit ? 'Confirm: leave the validator set' : 'Leave the validator set' }
+              </Button>
+              { confirmExit && <Button variant="link" onClick={ onKeep }>Keep validating</Button> }
+            </Flex>
+          </Panel>
+        ) }
+
+        { status === 'unbonding' && (
+          <Panel title="Withdraw bond">
+            <Text color="text.secondary" mb={ 4 }>Sends the bond, { nira(chain.data?.bond) } { config.chain.currency.symbol }, to the operator address.</Text>
+            <Button onClick={ withdraw } loading={ pending === 'Withdraw bond' } disabled={ height < unbondEnd || Boolean(pending) }>Withdraw bond</Button>
+          </Panel>
+        ) }
+      </Grid>
+    </>
+  );
+};
+
+export default NiraOperator;

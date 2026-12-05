@@ -61,6 +61,8 @@ const TEMPLATE_MAP: Record<Route['pathname'], string> = {
   '/name-services/domains/[name]': '%network_name% %name% domain details',
   '/name-services/clusters/[name]': '%network_name% %name% cluster details',
   '/consensus': '%network_name% consensus',
+  '/validators/me': '%network_name% my validator',
+  '/validators/register': '%network_name% register a validator',
   '/validators': '%network_name% validators list',
   '/validators/[id]': '%network_name% validator %id% details',
   '/epochs': '%network_name% epochs',

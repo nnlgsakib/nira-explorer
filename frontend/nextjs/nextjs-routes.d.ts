@@ -94,6 +94,8 @@ declare module "nextjs-routes" {
     | StaticRoute<"/uptime">
     | DynamicRoute<"/validators/[id]", { "id": string }>
     | StaticRoute<"/validators">
+    | StaticRoute<"/validators/me">
+    | StaticRoute<"/validators/register">
     | StaticRoute<"/verified-contracts">
     | StaticRoute<"/visualize/sol2uml">
     | StaticRoute<"/withdrawals">;

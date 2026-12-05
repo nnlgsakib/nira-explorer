@@ -59,6 +59,8 @@ const TEMPLATE_MAP: Record<Route['pathname'], string> = {
   '/name-services/domains/[name]': DEFAULT_TEMPLATE,
   '/name-services/clusters/[name]': DEFAULT_TEMPLATE,
   '/consensus': DEFAULT_TEMPLATE,
+  '/validators/me': DEFAULT_TEMPLATE,
+  '/validators/register': DEFAULT_TEMPLATE,
   '/validators': DEFAULT_TEMPLATE,
   '/validators/[id]': DEFAULT_TEMPLATE,
   '/epochs': DEFAULT_TEMPLATE,

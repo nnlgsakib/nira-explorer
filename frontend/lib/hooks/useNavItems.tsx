@@ -107,6 +107,18 @@ export default function useNavItems(): ReturnType {
       icon: 'navigation/validator' as const,
       isActive: pathname === '/consensus',
     } : null;
+    const niraOperator = isNira ? {
+      text: 'My validator',
+      nextRoute: { pathname: '/validators/me' as const },
+      icon: 'profile' as const,
+      isActive: pathname === '/validators/me',
+    } : null;
+    const niraRegister = isNira ? {
+      text: 'Become a validator',
+      nextRoute: { pathname: '/validators/register' as const },
+      icon: 'plus' as const,
+      isActive: pathname === '/validators/register',
+    } : null;
     const rollupDeposits = {
       text: `Deposits (${ layerLabels.parent }${ rightLineArrow }${ layerLabels.current })`,
       nextRoute: { pathname: '/deposits' as const },
@@ -360,8 +372,8 @@ export default function useNavItems(): ReturnType {
       isNira ? {
         text: 'Consensus',
         icon: 'navigation/validator',
-        isActive: pathname === '/consensus' || pathname === '/validators' || pathname === '/validators/[id]',
-        subItems: [ niraConsensus, validators ].filter(Boolean),
+        isActive: pathname === '/consensus' || pathname.startsWith('/validators'),
+        subItems: [ [ niraConsensus, validators ].filter(Boolean), [ niraOperator, niraRegister ].filter(Boolean) ],
       } : null,
       {
         text: 'Tokens',

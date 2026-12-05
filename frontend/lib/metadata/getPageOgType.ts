@@ -56,6 +56,8 @@ const OG_TYPE_DICT: Record<Route['pathname'], OGPageType> = {
   '/name-services/domains/[name]': 'Regular page',
   '/name-services/clusters/[name]': 'Regular page',
   '/consensus': 'Root page',
+  '/validators/me': 'Regular page',
+  '/validators/register': 'Regular page',
   '/validators': 'Root page',
   '/validators/[id]': 'Regular page',
   '/epochs': 'Root page',
