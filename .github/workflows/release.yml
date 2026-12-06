@@ -13,12 +13,14 @@ jobs:
           - name: nira-blockscout
             context: backend
             file: backend/docker/Dockerfile
+            cache: type=gha,mode=max,scope=nira-blockscout
             args: |
               RELEASE_VERSION=10.2.6
               BLOCKSCOUT_VERSION=${{ github.ref_name }}
           - name: nira-blockscout-frontend
             context: frontend
             file: frontend/Dockerfile
+            cache: ""   # its layers change on most commits; the cache export took longer than a build
             args: |
               GIT_TAG=${{ github.ref_name }}
               GIT_COMMIT_SHA=${{ github.sha }}
@@ -43,7 +45,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-to: ${{ matrix.cache }}
   release:
     needs: image
     runs-on: ubuntu-latest
