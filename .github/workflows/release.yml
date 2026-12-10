@@ -13,7 +13,7 @@ jobs:
           - name: nira-blockscout
             context: backend
             file: backend/docker/Dockerfile
-            cache: type=gha,mode=max,scope=nira-blockscout
+            cache: type=gha,mode=max,scope=nira-blockscout,ignore-error=true
             args: |
               RELEASE_VERSION=10.2.6
               BLOCKSCOUT_VERSION=${{ github.ref_name }}
