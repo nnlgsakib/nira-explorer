@@ -1,5 +1,5 @@
-# Push a tag v1.2.3 (v1.2.3-rc.1: a pre-release): images ghcr.io/<owner>/nira-blockscout and
-# nira-blockscout-frontend, tags 1.2.3 (and 1.2, latest), and a GitHub Release.
+# Push a tag v1.2.3 (v1.2.3-rc.1: a pre-release): images ghcr.io/<owner>/nira-blockscout,
+# nira-blockscout-frontend and nira-faucet, tags 1.2.3 (and 1.2, latest), and a GitHub Release.
 name: release
 on:
   push: {tags: ['v*']}
@@ -24,6 +24,11 @@ jobs:
             args: |
               GIT_TAG=${{ github.ref_name }}
               GIT_COMMIT_SHA=${{ github.sha }}
+          - name: nira-faucet
+            context: faucet
+            file: faucet/Dockerfile
+            cache: type=gha,mode=max,scope=nira-faucet,ignore-error=true
+            args: ""
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4

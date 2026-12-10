@@ -17,11 +17,14 @@ consensus, validator and staking pages.
     `nirad duty register-tx`, the page checks it against the connected wallet and sends it with
     the 100,000 NIRA bond
   - Nira wallet palette, logo and Manrope headings
+- `faucet/`: test coins for anyone, image `nira-faucet` ([chainflag/eth-faucet](https://github.com/chainflag/eth-faucet)
+  v1.2.1, MIT, with a Nira page and the chain ID always from the node; faucet/README.md)
 
 ## Build
 
 ```bash
-scripts/build.sh          # images nira-blockscout:dev and nira-blockscout-frontend:dev
+scripts/build.sh                      # images nira-blockscout:dev and nira-blockscout-frontend:dev
+docker build -t nira-faucet faucet    # the faucet
 ```
 
 ## Run
