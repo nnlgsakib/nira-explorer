@@ -26,8 +26,9 @@ const err = (name: string) => ({ type: 'error', name, inputs: [] }) as const;
 
 export const STAKING_ABI = [
   { type: 'function', name: 'register', stateMutability: 'payable', outputs: [], inputs: [
-    { name: 'consPubKey', type: 'bytes32' }, { name: 'pop', type: 'bytes' }, { name: 'duty', type: 'address' } ] },
-  { type: 'function', name: 'setDuty', stateMutability: 'nonpayable', outputs: [], inputs: [ { name: 'duty', type: 'address' } ] },
+    { name: 'consPubKey', type: 'bytes32' }, { name: 'pop', type: 'bytes' }, { name: 'duty', type: 'address' }, { name: 'dutyPop', type: 'bytes' } ] },
+  { type: 'function', name: 'setDuty', stateMutability: 'nonpayable', outputs: [], inputs: [
+    { name: 'duty', type: 'address' }, { name: 'dutyPop', type: 'bytes' } ] },
   { type: 'function', name: 'requestExit', stateMutability: 'nonpayable', outputs: [], inputs: [] },
   { type: 'function', name: 'withdraw', stateMutability: 'nonpayable', outputs: [], inputs: [] },
   { type: 'function', name: 'unjail', stateMutability: 'payable', outputs: [], inputs: [] },
@@ -57,7 +58,7 @@ const REASONS: Record<string, string> = {
   ErrKeyUsed: 'This consensus key is already registered.',
   ErrBadPoP: 'The registration was built for another operator or chain. Build it again with --operator set to this wallet.',
   ErrNotValidator: 'This validator has left or was tombstoned.',
-  ErrBadDuty: 'That duty address is already used, is empty, or is the operator address. Use the node\'s own duty address.',
+  ErrBadDuty: 'The duty proof does not match: run nirad duty pop with this operator address on the node that holds the key. Or the duty address is already used, empty, or the operator address.',
   ErrCannotExit: 'Only a pending, active or jailed validator can leave.',
   ErrNotUnbonding: 'The bond is not unbonding.',
   ErrStillUnbonding: 'The bond is still unbonding.',

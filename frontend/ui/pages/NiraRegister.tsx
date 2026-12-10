@@ -18,7 +18,7 @@ import CopyToClipboard from 'ui/shared/CopyToClipboard';
 import PageTitle from 'ui/shared/Page/PageTitle';
 
 interface Parsed {
-  readonly args?: readonly [`0x${ string }`, `0x${ string }`, `0x${ string }`];
+  readonly args?: readonly [`0x${ string }`, `0x${ string }`, `0x${ string }`, `0x${ string }`];
   readonly problems: Array<string>;
 }
 

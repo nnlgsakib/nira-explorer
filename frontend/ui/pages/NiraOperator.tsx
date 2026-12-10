@@ -113,15 +113,18 @@ const NiraOperator = () => {
   const { send, pending } = useOperatorTx(onDone);
 
   const [ duty, setDuty ] = React.useState('');
+  const [ dutyPop, setDutyPop ] = React.useState('');
   const [ confirmExit, setConfirmExit ] = React.useState(false);
   const onDisconnect = React.useCallback(() => disconnect(), [ disconnect ]);
   const onKeep = React.useCallback(() => setConfirmExit(false), []);
   const onDutyChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => setDuty(e.target.value.trim()), []);
+  const onDutyPopChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => setDutyPop(e.target.value.trim()), []);
 
   const id = BigInt(v?.id ?? 0);
   const claim = React.useCallback(() => send('Claim rewards', { address: RESERVE, abi: RESERVE_ABI, functionName: 'claim', args: [ id ] }), [ send, id ]);
   const changeDuty = React.useCallback(() => send('Change duty address',
-    { address: STAKING, abi: STAKING_ABI, functionName: 'setDuty', args: [ duty ] }), [ send, duty ]);
+    { address: STAKING, abi: STAKING_ABI, functionName: 'setDuty', args: [ duty, dutyPop as `0x${ string }` ] }), [ send, duty, dutyPop ]);
+  const dutyOk = isAddress(duty) && /^0x[0-9a-fA-F]{130}$/.test(dutyPop);
   const topUp = chain.data ? BOND - chain.data.bond : ZERO;
   const unjail = React.useCallback(() => send('Unjail', { address: STAKING, abi: STAKING_ABI, functionName: 'unjail', value: topUp }), [ send, topUp ]);
   const exit = React.useCallback(() => {
@@ -255,12 +258,15 @@ const NiraOperator = () => {
         { status !== 'withdrawn' && !tombstoned && (
           <Panel title="Change duty address">
             <Text color="text.secondary" mb={ 4 }>
-              Use this when the node&apos;s duty key is lost or leaked, or you move to a new server. Run <code>nirad duty address</code> on the node
-              and paste the result.
+              Use this when the node&apos;s duty key is lost or leaked, or you move to a new server. On the node (or remote signer) run
+              <code> nirad duty address</code> and <code>nirad duty pop --operator { address } --evm-chain-id { config.chain.id }</code>,
+              and paste both results. The proof shows the key agreed to serve this wallet&apos;s validator.
             </Text>
             <Flex gap={ 3 } flexWrap="wrap">
               <Input value={ duty } onChange={ onDutyChange } placeholder="0x… new duty address" aria-label="New duty address" flex="1 1 260px" size="sm"/>
-              <Button onClick={ changeDuty } loading={ pending === 'Change duty address' } disabled={ !isAddress(duty) || Boolean(pending) } size="sm">
+              <Input value={ dutyPop } onChange={ onDutyPopChange } placeholder="0x… proof (nirad duty pop)" aria-label="Duty key proof"
+                flex="1 1 260px" size="sm"/>
+              <Button onClick={ changeDuty } loading={ pending === 'Change duty address' } disabled={ !dutyOk || Boolean(pending) } size="sm">
                 Change duty address
               </Button>
             </Flex>
