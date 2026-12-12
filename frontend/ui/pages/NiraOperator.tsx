@@ -7,6 +7,8 @@ import React from 'react';
 import { formatUnits, isAddress } from 'viem';
 import { useAccount, useBalance, useDisconnect, useReadContract } from 'wagmi';
 
+import type { NiraValidator } from 'types/api/nira';
+
 import { route } from 'nextjs-routes';
 
 import config from 'configs/app';
@@ -46,36 +48,108 @@ const Row = ({ label, children }: { readonly label: string; readonly children: R
   </Flex>
 );
 
-/** The lifecycle as a rail: a real sequence, so the steps are in order and the current one is marked. */
-const Rail = ({ status, tombstoned }: { readonly status: string; readonly tombstoned: boolean }) => {
+const INFO = '#7AA2F7';
+const TONE: Record<string, string> = { pending: INFO, active: MINT, jailed: WARN, exiting: INFO, unbonding: INFO, tombstoned: DANGER };
+const short = (n: number): string => n >= 10_000 ? `${ (n / 1000).toFixed(n >= 100_000 ? 0 : 1) }k` : n.toLocaleString();
+
+/** The validator's path. Jail and tombstone are detours hanging off the stage they happened in, not stages of their own. */
+const Journey = ({ status, tombstoned, detour }: { readonly status: string; readonly tombstoned: boolean; readonly detour?: string }) => {
   const at = STEP_OF[status] ?? 0;
-  const hurt = status === 'jailed' || tombstoned;
+  const off = status === 'jailed' || tombstoned;
+  const tone = tombstoned ? DANGER : WARN;
   return (
-    <Flex as="ol" aria-label="Validator lifecycle" listStyleType="none" gap={ 0 } mb={ 6 } overflowX="auto">
+    <Flex as="ol" aria-label="Validator lifecycle" listStyleType="none" mt={ 6 } gap={ 1 } overflowX="auto" pb={ off ? 10 : 0 }>
       { STEPS.map((step, i) => {
         const current = i === at;
-        let color: string | typeof IDLE = i <= at ? MINT : IDLE;
-        if (current && hurt) {
-          color = status === 'jailed' ? WARN : DANGER;
-        }
-        let label: string = step;
-        if (current && status === 'jailed') {
-          label = 'Jailed';
-        } else if (current && tombstoned) {
-          label = 'Tombstoned';
-        }
+        const done = i < at || (current && !off);
         return (
-          <Flex as="li" key={ step } flex={ 1 } minW="96px" direction="column" gap={ 2 } aria-current={ current ? 'step' : undefined }>
-            <Flex alignItems="center">
-              <Box w="12px" h="12px" borderRadius="full" bg={ color } flexShrink={ 0 } outline={ current ? '4px solid' : undefined }
-                outlineColor={{ _light: 'rgba(27,236,138,0.25)', _dark: 'rgba(27,236,138,0.2)' }}/>
-              { i < STEPS.length - 1 && <Box h="2px" flex={ 1 } bg={ i < at ? MINT : IDLE }/> }
-            </Flex>
-            <Text textStyle="sm" fontWeight={ current ? 600 : 400 } color={ current ? 'text.primary' : 'text.secondary' }>{ label }</Text>
-          </Flex>
+          <Box as="li" key={ step } flex={ 1 } minW="88px" position="relative" aria-current={ current ? 'step' : undefined }>
+            <Box h="6px" borderRadius="full" bg={ done ? MINT : IDLE } opacity={ done && !current ? 0.55 : 1 }
+              boxShadow={ current && !off ? `0 0 12px ${ MINT }` : undefined }/>
+            <Text mt={ 2 } textStyle="xs" letterSpacing="0.06em" textTransform="uppercase"
+              fontWeight={ current ? 700 : 500 } color={ current ? 'text.primary' : 'text.secondary' }>
+              { step }
+            </Text>
+            { current && off && (
+              <Flex position="absolute" top="34px" left={ 0 } alignItems="center" gap={ 2 } whiteSpace="nowrap">
+                <Box w="10px" h="18px" borderLeftWidth="2px" borderBottomWidth="2px" borderColor={ tone } borderBottomLeftRadius="8px" mt="-12px"/>
+                <Text textStyle="xs" fontWeight={ 600 } px={ 2 } py="2px" borderRadius="full" color={ tone } borderWidth="1px" borderColor={ tone }>
+                  { detour }
+                </Text>
+              </Flex>
+            ) }
+          </Box>
         );
       }) }
     </Flex>
+  );
+};
+
+const Chip = ({ label, value }: { readonly label: string; readonly value: React.ReactNode }) => (
+  <Box px={ 3 } py={ 2 } borderRadius="md" bg={{ _light: 'blackAlpha.50', _dark: 'whiteAlpha.50' }}>
+    <Text textStyle="xs" color="text.secondary" textTransform="uppercase" letterSpacing="0.06em">{ label }</Text>
+    <Text fontWeight={ 600 } fontVariantNumeric="tabular-nums">{ value }</Text>
+  </Box>
+);
+
+/** Header: a glowing orb with the one number that matters now, the state in big type, the facts, then the path. */
+const StatusHero = ({ v, status, tombstoned, now, loading, epoch, height, jailedUntil, unbondEnd, epochLen, bond }: {
+  readonly v: NiraValidator | undefined; readonly status: string; readonly tombstoned: boolean; readonly now: string; readonly loading: boolean;
+  readonly epoch: number; readonly height: number; readonly jailedUntil: number; readonly unbondEnd: number; readonly epochLen: number;
+  readonly bond: bigint | string | undefined;
+}) => {
+  const tone = tombstoned ? DANGER : TONE[status] ?? 'gray';
+  const sym = config.chain.currency.symbol;
+  let big = `#${ v?.id ?? '–' }`;
+  let small = 'validator';
+  const facts: Array<[ string, React.ReactNode ]> = [ [ 'Bond', `${ nira(bond) } ${ sym }` ], [ 'Seat', v?.seated ? 'In the committee' : 'Not seated' ] ];
+  if (status === 'jailed') {
+    big = String(Math.max(jailedUntil - epoch, 0));
+    small = jailedUntil > epoch ? 'epochs left' : 'free now';
+    facts.push([ 'Free at', `block ${ (jailedUntil * epochLen).toLocaleString() }` ]);
+  } else if (status === 'unbonding') {
+    big = short(Math.max(unbondEnd - height, 0));
+    small = 'blocks to unlock';
+    facts.push([ 'Unlocks at', `block ${ unbondEnd.toLocaleString() }` ]);
+  } else if (status === 'pending' && v) {
+    big = String(Math.max(v.activation_epoch - epoch, 0));
+    small = 'epochs to start';
+  } else if (status === 'active' && v) {
+    big = short(v.signed_this_epoch);
+    small = 'signed this epoch';
+  }
+  facts.push([ 'Rewards', `${ nira(v?.accrued_rewards ?? '0') } ${ sym }` ]);
+  const label = tombstoned ? 'Tombstoned' : status.charAt(0).toUpperCase() + status.slice(1);
+  return (
+    <Box position="relative" overflow="hidden" borderRadius="xl" borderWidth="1px" borderColor="border.divider" mb={ 8 }
+      p={{ base: 5, lg: 7 }} bg={{ _light: 'white', _dark: 'gray.900' }}>
+      <Box position="absolute" inset={ 0 } pointerEvents="none" opacity={ 0.14 }
+        bgImage={ `radial-gradient(600px circle at 0% 0%, ${ tone }, transparent 60%)` }/>
+      <Skeleton loading={ loading }>
+        <Flex position="relative" gap={{ base: 5, lg: 8 }} alignItems="center" direction={{ base: 'column', md: 'row' }}>
+          <Flex flexShrink={ 0 } w="132px" h="132px" borderRadius="full" direction="column" alignItems="center" justifyContent="center"
+            position="relative" borderWidth="3px" borderColor={ tone } boxShadow={ `0 0 0 8px ${ tone }22` }
+            _before={{ content: '""', position: 'absolute', inset: '-3px', borderRadius: 'full', boxShadow: `0 0 44px ${ tone }`,
+              animation: status === 'active' || status === 'jailed' ? 'pulse 2.4s ease-in-out infinite' : undefined, _motionReduce: { animation: 'none' } }}>
+            <Text fontFamily="heading" fontWeight={ 800 } fontSize="40px" lineHeight="44px" fontVariantNumeric="tabular-nums">{ big }</Text>
+            <Text textStyle="xs" color="text.secondary" textAlign="center" px={ 3 }>{ small }</Text>
+          </Flex>
+          <Box flex={ 1 } minW={ 0 }>
+            <Flex alignItems="center" gap={ 3 } mb={ 1 } flexWrap="wrap">
+              <Text textStyle="sm" color="text.secondary" letterSpacing="0.08em" textTransform="uppercase">Validator #{ v?.id ?? '–' }</Text>
+              { v && <Link href={ route({ pathname: '/validators/[id]', query: { id: String(v.id) } }) } textStyle="sm">Public page</Link> }
+            </Flex>
+            <Heading as="h2" fontFamily="heading" fontWeight={ 800 } fontSize={{ base: '36px', lg: '48px' }} lineHeight="1.1" color={ tone }>{ label }</Heading>
+            <Text mt={ 2 } maxW="64ch" color="text.secondary">{ now || 'Loading…' }</Text>
+            <Grid mt={ 4 } gap={ 2 } templateColumns={{ base: '1fr 1fr', lg: `repeat(${ facts.length }, minmax(0, max-content))` }}>
+              { facts.map(([ l, val ]) => <Chip key={ l } label={ l } value={ val }/>) }
+            </Grid>
+          </Box>
+        </Flex>
+        <Journey status={ status } tombstoned={ tombstoned }
+          detour={ tombstoned ? 'Tombstoned: double-sign' : `Jailed · until epoch ${ jailedUntil }` }/>
+      </Skeleton>
+    </Box>
   );
 };
 
@@ -248,16 +322,9 @@ const NiraOperator = () => {
   return (
     <>
       <PageTitle title="My validator" secondRow={ titleSecondRow }/>
-      <Flex alignItems="baseline" gap={ 4 } mb={ 2 } flexWrap="wrap">
-        <Skeleton loading={ loading }>
-          <Heading as="h2" fontFamily="heading" fontSize={{ base: '24px', lg: '30px' }} lineHeight="36px" fontWeight={ 700 }>
-            Validator #{ v?.id ?? '–' }
-          </Heading>
-        </Skeleton>
-        { v && <Link href={ route({ pathname: '/validators/[id]', query: { id: String(v.id) } }) } textStyle="sm">Public page</Link> }
-      </Flex>
-      <Skeleton loading={ loading } mb={ 6 }><Text color="text.secondary" maxW="70ch">{ now || 'Loading…' }</Text></Skeleton>
-      <Rail status={ status } tombstoned={ tombstoned }/>
+      <StatusHero v={ v } status={ status } tombstoned={ tombstoned } now={ now } loading={ loading } epoch={ epoch } height={ height }
+        jailedUntil={ jailedUntil } unbondEnd={ unbondEnd } epochLen={ c ? c.next_epoch_height - c.epoch_start_height : 0 }
+        bond={ chain.data?.bond ?? v?.bond }/>
       { status === 'jailed' && chain.data && c && (
         <Comeback bond={ chain.data.bond } topUp={ topUp } balance={ balance.data?.value } accrued={ accrued } epoch={ epoch }
           jailedUntil={ jailedUntil } epochLen={ c.next_epoch_height - c.epoch_start_height } height={ height } pending={ pending }
