@@ -5,7 +5,7 @@
 import { Box, Flex, Grid, Heading, Text } from '@chakra-ui/react';
 import React from 'react';
 import { formatUnits, isAddress } from 'viem';
-import { useAccount, useDisconnect, useReadContract } from 'wagmi';
+import { useAccount, useBalance, useDisconnect, useReadContract } from 'wagmi';
 
 import { route } from 'nextjs-routes';
 
@@ -79,6 +79,53 @@ const Rail = ({ status, tombstoned }: { readonly status: string; readonly tombst
   );
 };
 
+/** Jailed: back to validating (top up a slashed bond, or just unjail) or leave. Shown first, as it is the one thing to do. */
+const Comeback = ({ bond, topUp, balance, accrued, epoch, jailedUntil, epochLen, height, pending, confirmExit, onUnjail, onExit, onKeep }: {
+  readonly bond: bigint; readonly topUp: bigint; readonly balance: bigint | undefined; readonly accrued: bigint;
+  readonly epoch: number; readonly jailedUntil: number; readonly epochLen: number; readonly height: number;
+  readonly pending: string | undefined; readonly confirmExit: boolean;
+  readonly onUnjail: () => void; readonly onExit: () => void; readonly onKeep: () => void;
+}) => {
+  const sym = config.chain.currency.symbol;
+  const open = epoch >= jailedUntil;
+  const openAt = jailedUntil * epochLen;
+  const short = balance !== undefined && balance < topUp;
+  return (
+    <Box borderWidth="1px" borderColor={ WARN } borderRadius="lg" p={{ base: 4, lg: 5 }} mb={ 8 } role="region" aria-label="Action needed">
+      <Text fontWeight={ 600 } mb={ 2 }>Action needed: validate again or leave</Text>
+      { topUp > ZERO ? (
+        <Text mb={ 3 }>
+          Your bond is { nira(bond) } of 100,000 { sym }: a slash took { nira(topUp) } { sym }. To validate again, top it up
+          with { nira(topUp) } { sym }. Or leave, and the { nira(bond) } { sym } comes back to this wallet after unbonding.
+        </Text>
+      ) : (
+        <Text mb={ 3 }>Your bond is complete. Once the jail is over the node unjails itself when it is online, or you unjail it here.</Text>
+      ) }
+      { !open && (
+        <Text color="text.secondary" mb={ 3 }>
+          Possible from epoch { jailedUntil }, block { openAt.toLocaleString() }: { Math.max(openAt - height, 0).toLocaleString() } blocks from now.
+          Start the node before then, so it is synced when it signs again.
+        </Text>
+      ) }
+      { short && (
+        <Text color={ DANGER } mb={ 3 }>
+          This wallet has { nira(balance) } { sym }: { nira(topUp - balance) } { sym } more is needed, plus a little for gas.
+          { accrued > ZERO && ` Claiming your ${ nira(accrued) } ${ sym } of rewards helps.` }
+        </Text>
+      ) }
+      <Flex gap={ 3 } alignItems="center" flexWrap="wrap">
+        <Button onClick={ onUnjail } loading={ pending === 'Unjail' } disabled={ !open || short || Boolean(pending) }>
+          { topUp > ZERO ? `Top up ${ nira(topUp) } ${ sym } and validate again` : 'Unjail and validate again' }
+        </Button>
+        <Button onClick={ onExit } variant="outline" loading={ pending === 'Leave the validator set' } disabled={ Boolean(pending) }>
+          { confirmExit ? `Confirm: leave and get ${ nira(bond) } ${ sym } back` : 'Leave instead' }
+        </Button>
+        { confirmExit && <Button variant="link" onClick={ onKeep }>Keep the seat</Button> }
+      </Flex>
+    </Box>
+  );
+};
+
 const NotConnected = () => (
   <Box maxW="640px">
     <Text mb={ 5 }>
@@ -111,6 +158,7 @@ const NiraOperator = () => {
     chain.refetch();
   }, [ rest, chain ]);
   const { send, pending } = useOperatorTx(onDone);
+  const balance = useBalance({ address, chainId: Number(config.chain.id), query: { enabled, refetchInterval: REFRESH_MS } });
 
   const [ duty, setDuty ] = React.useState('');
   const [ dutyPop, setDutyPop ] = React.useState('');
@@ -210,6 +258,11 @@ const NiraOperator = () => {
       </Flex>
       <Skeleton loading={ loading } mb={ 6 }><Text color="text.secondary" maxW="70ch">{ now || 'Loading…' }</Text></Skeleton>
       <Rail status={ status } tombstoned={ tombstoned }/>
+      { status === 'jailed' && chain.data && c && (
+        <Comeback bond={ chain.data.bond } topUp={ topUp } balance={ balance.data?.value } accrued={ accrued } epoch={ epoch }
+          jailedUntil={ jailedUntil } epochLen={ c.next_epoch_height - c.epoch_start_height } height={ height } pending={ pending }
+          confirmExit={ confirmExit } onUnjail={ unjail } onExit={ exit } onKeep={ onKeep }/>
+      ) }
 
       <Grid templateColumns={{ base: '1fr', lg: '1fr 1fr' }} gap={ 5 } mb={ 8 }>
         <Panel title="Rewards">
@@ -244,17 +297,6 @@ const NiraOperator = () => {
 
       <Heading as="h2" fontFamily="heading" fontSize="20px" lineHeight="28px" fontWeight={ 600 } mb={ 4 }>Manage</Heading>
       <Grid templateColumns={{ base: '1fr', lg: '1fr 1fr' }} gap={ 5 }>
-        { status === 'jailed' && topUp > ZERO && (
-          <Panel title="Unjail">
-            <Text color="text.secondary" mb={ 4 }>
-              The jail came with a slash. Sending { nira(topUp) } { config.chain.currency.symbol } restores the bond and makes the validator active again.
-            </Text>
-            <Button onClick={ unjail } loading={ pending === 'Unjail' } disabled={ epoch < jailedUntil || Boolean(pending) }>
-              Unjail and top up { nira(topUp) } { config.chain.currency.symbol }
-            </Button>
-          </Panel>
-        ) }
-
         { status !== 'withdrawn' && !tombstoned && (
           <Panel title="Change duty address">
             <Text color="text.secondary" mb={ 4 }>
@@ -273,7 +315,7 @@ const NiraOperator = () => {
           </Panel>
         ) }
 
-        { [ 'pending', 'active', 'jailed' ].includes(status) && (
+        { [ 'pending', 'active' ].includes(status) && (
           <Panel title="Leave the validator set">
             <Text color="text.secondary" mb={ 4 }>
               The validator stops at the end of this epoch and the bond unbonds before it can be withdrawn. Claim rewards first or later; they stay yours.
